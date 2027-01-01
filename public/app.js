@@ -5,10 +5,12 @@ const $ = (s) => document.querySelector(s);
 const state = { token: null, user: null, sandbox: true, devMode: false, tipPost: null, amount: null };
 
 // ---------- 工具 ----------
+// GitHub Pages 前端跨域调 Railway API；同源部署时保持相对路径
+const API_ORIGIN = location.hostname.endsWith('github.io') ? 'https://mocircle-py-production.up.railway.app' : '';
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
   if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
-  const r = await fetch(path, { ...opts, headers });
+  const r = await fetch(API_ORIGIN + path, { ...opts, headers });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
   return data;
