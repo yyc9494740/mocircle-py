@@ -32,13 +32,32 @@ function showDiag(msg, persistent) {
   const d = $('#diag');
   d.innerHTML = msg;
   d.classList.remove('hidden');
+  refreshHostAppRow();
   if (!persistent) { clearTimeout(d._h); d._h = setTimeout(() => d.classList.add('hidden'), 8000); }
+}
+
+async function getHostAppInfo() {
+  try {
+    if (!window.Pi || !window.Pi.getPiHostAppInfo) return 'SDK 无此方法';
+    const r = await Promise.race([
+      window.Pi.getPiHostAppInfo(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('5秒超时')), 5000)),
+    ]);
+    return r && r.hostApp ? String(r.hostApp) : JSON.stringify(r);
+  } catch (e) { return '获取失败: ' + (e.message || e); }
+}
+
+function refreshHostAppRow() {
+  const el = document.getElementById('hostAppRow');
+  if (!el) return;
+  getHostAppInfo().then(info => { el.textContent = info; });
 }
 
 function envDiagHTML() {
   const bridge = window.PiAppBridge || window.PiBridge || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.PiAppBridge);
   const rows = [
     ['Pi SDK 脚本', piReady() ? '✅ 已加载' : (window.__sdkFailed ? '❌ 加载失败' : '⚠ 状态未知')],
+    ['Pi 宿主环境(SDK官方检测)', '<span id="hostAppRow">检测中…</span>'],
     ['Pi 原生桥接', bridge ? '✅ 检测到（Pi Browser 注入）' : '⚠ 未检测到（可能不是 Pi Browser 内置环境）'],
     ['HTTPS', location.protocol === 'https:' ? '✅' : '❌ 需要 https'],
     ['运行环境', /pibrowser/i.test(navigator.userAgent) ? '✅ 疑似 Pi Browser' : '⚠ 普通浏览器（Pi 登录需在 Pi Browser 内打开）'],
