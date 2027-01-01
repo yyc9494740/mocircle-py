@@ -429,9 +429,27 @@ _REASONS = {200: '200 OK', 400: '400 Bad Request', 401: '401 Unauthorized',
             402: '402 Payment Required', 404: '404 Not Found', 502: '502 Bad Gateway'}
 
 
+_CORS_ORIGINS = {'https://yyc9494740.github.io', 'http://localhost:3902'}
+
+
 def app(environ, start_response):
     path = environ.get('PATH_INFO', '/')
     method = environ.get('REQUEST_METHOD', 'GET').upper()
+    origin = environ.get('HTTP_ORIGIN', '')
+
+    def _cors(extra=None):
+        h = []
+        if origin in _CORS_ORIGINS:
+            h += [('Access-Control-Allow-Origin', origin), ('Vary', 'Origin')]
+        return (h or []) + (extra or [])
+
+    if method == 'OPTIONS' and path.startswith('/api/'):
+        start_response('204 No Content',
+                       _cors([('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS'),
+                              ('Access-Control-Allow-Headers', 'Authorization, Content-Type'),
+                              ('Access-Control-Max-Age', '86400'),
+                              ('Content-Length', '0')]))
+        return [b'']
 
     if path.startswith('/api/'):
         query = urllib.parse.parse_qs(urllib.parse.urlparse(environ.get('QUERY_STRING', '')).query)
@@ -453,13 +471,13 @@ def app(environ, start_response):
                                   'groups': list(mt.groups())})
                 data = json.dumps(obj, ensure_ascii=False).encode('utf-8')
                 start_response(_REASONS.get(status, f'{status} Error'),
-                               [('Content-Type', 'application/json; charset=utf-8'),
-                                ('Content-Length', str(len(data)))])
+                               _cors([('Content-Type', 'application/json; charset=utf-8'),
+                                      ('Content-Length', str(len(data)))]))
                 return [data]
         data = json.dumps({'error': 'not found'}, ensure_ascii=False).encode()
         start_response('404 Not Found',
-                       [('Content-Type', 'application/json; charset=utf-8'),
-                        ('Content-Length', str(len(data)))])
+                       _cors([('Content-Type', 'application/json; charset=utf-8'),
+                              ('Content-Length', str(len(data)))]))
         return [data]
 
     res = serve_static(path)
