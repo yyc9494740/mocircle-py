@@ -164,14 +164,36 @@ def r_config(ctx):
     return 200, {'sandbox': SANDBOX, 'devMode': DEV_MODE, 'appName': '墨圈 MoCircle'}
 
 
+def _raw_probe(url, use_env_proxy, timeout=10):
+    """原始探测：可选是否遵循环境代理。返回 (ok, info)。"""
+    req = urllib.request.Request(url, headers={'User-Agent': 'mocircle-netcheck'})
+    opener = urllib.request.build_opener() if use_env_proxy else \
+        urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=timeout) as r:
+            return True, f'HTTP {r.status}'
+    except urllib.error.HTTPError as e:
+        return True, f'HTTP {e.code} (网络可达)'
+    except Exception as e:
+        return False, f'{type(e).__name__}: {e}'
+
+
 def r_netcheck(ctx):
+    out = {}
+    # 直连（绕过环境代理）
+    out['direct_github'] = _raw_probe('https://api.github.com/', False)
+    out['direct_minepi'] = _raw_probe('https://api.minepi.com/v2/me', False)
+    # 遵循环境代理（PA 默认行为）
+    out['env_proxy_minepi'] = _raw_probe('https://api.minepi.com/v2/me', True)
+    out['env_proxy_github'] = _raw_probe('https://api.github.com/', True)
+    out['proxy_env'] = {k: v for k, v in ENV.items() if 'proxy' in k.lower()}
+    # 原样：用 pi_fetch 试 Key
     try:
         ok, status, _ = pi_fetch('/payments/incomplete_server_payments')
-        return 200, {'piApiReachable': True, 'keyAccepted': ok, 'status': status,
-                     'hint': '一切正常' if ok else '检查 Server API Key 是否正确'}
+        out['key_test'] = {'reachable': True, 'keyAccepted': ok, 'status': status}
     except Exception as e:
-        return 200, {'piApiReachable': False, 'error': f'{type(e).__name__}: {e}',
-                     'hint': '服务器出口无法访问 Pi API'}
+        out['key_test'] = {'reachable': False, 'error': f'{type(e).__name__}: {e}'}
+    return 200, out
 
 
 def r_auth_verify(ctx):
