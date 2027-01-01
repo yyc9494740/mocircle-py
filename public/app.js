@@ -114,6 +114,7 @@ function setSession(token, user) {
   $('#whoami').textContent = '@' + user.username;
   $('#loginBtn').classList.add('hidden');
   $('#composer').classList.remove('hidden');
+  $('#diag').classList.add('hidden');
   renderPosts();
   toast('欢迎，' + user.username + '！');
 }
