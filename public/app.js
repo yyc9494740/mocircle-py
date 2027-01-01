@@ -36,8 +36,10 @@ function showDiag(msg, persistent) {
 }
 
 function envDiagHTML() {
+  const bridge = window.PiAppBridge || window.PiBridge || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.PiAppBridge);
   const rows = [
     ['Pi SDK 脚本', piReady() ? '✅ 已加载' : (window.__sdkFailed ? '❌ 加载失败' : '⚠ 状态未知')],
+    ['Pi 原生桥接', bridge ? '✅ 检测到（Pi Browser 注入）' : '⚠ 未检测到（可能不是 Pi Browser 内置环境）'],
     ['HTTPS', location.protocol === 'https:' ? '✅' : '❌ 需要 https'],
     ['运行环境', /pibrowser/i.test(navigator.userAgent) ? '✅ 疑似 Pi Browser' : '⚠ 普通浏览器（Pi 登录需在 Pi Browser 内打开）'],
   ];
@@ -69,12 +71,17 @@ async function login() {
     return setSession(r.token, r.user);
   }
   if (!piReady()) { showDiag(envDiagHTML(), true); return; }
+  showDiag('<b>登录中…</b><br>已向 Pi Browser 发起授权请求，等待响应。<br><br>若长时间停在这里：① 把 Pi Browser 更新到最新版本 ② 确认 VPN 为全局模式', true);
   try {
-    const auth = await window.Pi.authenticate(['username', 'payments', 'in_app_notifications'], onIncompletePaymentFound);
+    const auth = await Promise.race([
+      window.Pi.authenticate(['username', 'payments', 'in_app_notifications'], onIncompletePaymentFound),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('授权请求 20 秒无响应')), 20000)),
+    ]);
     const r = await api('/api/auth/verify', { method: 'POST', body: JSON.stringify({ accessToken: auth.accessToken }) });
     setSession(r.token, r.user);
   } catch (e) {
-    showDiag('<b>登录失败</b><br>' + esc(String((e && (e.message || e.error)) || e)) +
+    showDiag('<b>登录失败 / 无响应</b><br>' + esc(String((e && (e.message || e.error)) || e)) +
+      '<br><br><b>排查建议：</b><br>1. 应用商店把 Pi Browser 更新到最新版（SDK 与旧版 App 桥接可能不兼容）<br>2. VPN 保持全局模式（沙箱授权可能访问测试网域名）<br>3. 换普通浏览器打开本网址重试（会走网页授权流程）' +
       '<br><br>' + envDiagHTML(), true);
   }
 }
