@@ -60,6 +60,7 @@ function envDiagHTML() {
     ['Pi 宿主环境(SDK官方检测)', '<span id="hostAppRow">检测中…</span>'],
     ['Pi 原生桥接', bridge ? '✅ 检测到（Pi Browser 注入）' : '⚠ 未检测到（可能不是 Pi Browser 内置环境）'],
     ['HTTPS', location.protocol === 'https:' ? '✅' : '❌ 需要 https'],
+    ['SDK 模式', state.sandbox ? 'sandbox（测试网）' : '生产模式'],
     ['运行环境', /pibrowser/i.test(navigator.userAgent) ? '✅ 疑似 Pi Browser' : '⚠ 普通浏览器（Pi 登录需在 Pi Browser 内打开）'],
   ];
   return '<b>环境自检</b><br>' + rows.map(r => r[0] + '：' + r[1]).join('<br>') +
@@ -77,6 +78,9 @@ function onIncompletePaymentFound(payment) {
 async function initPi() {
   const cfg = await api('/api/config');
   state.sandbox = cfg.sandbox; state.devMode = cfg.devMode;
+  // URL 参数覆盖：?sandbox=0 强制生产模式（A/B 排查沙盒授权通道用）
+  const sp = new URLSearchParams(location.search).get('sandbox');
+  if (sp === '0' || sp === 'false') state.sandbox = false;
   if (piReady()) {
     window.Pi.init({ version: '2.0', sandbox: state.sandbox });
   }
