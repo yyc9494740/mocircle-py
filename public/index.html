@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>墨圈 MoCircle — 中文内容打赏社区</title>
+  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="logo">墨</span>
+      <div>
+        <h1>墨圈</h1>
+        <p class="slogan">认真写字，值得打赏</p>
+      </div>
+    </div>
+    <div class="userbar">
+      <span id="whoami">未登录</span>
+      <button id="loginBtn" class="btn-primary">Pi 登录</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="feed">广场</button>
+    <button class="tab" data-tab="board">排行榜</button>
+  </nav>
+
+  <main>
+    <!-- 发帖 -->
+    <section id="composer" class="card hidden">
+      <textarea id="postText" rows="3" maxlength="2000" placeholder="说点什么……（1-2000 字）"></textarea>
+      <div class="composer-foot">
+        <span id="charCount">0 / 2000</span>
+        <button id="publishBtn" class="btn-primary">发布</button>
+      </div>
+    </section>
+
+    <!-- 信息流 -->
+    <section id="feed">
+      <div id="posts"></div>
+      <div id="feedEmpty" class="empty hidden">还没有内容，来写下第一篇吧</div>
+    </section>
+
+    <!-- 排行榜 -->
+    <section id="board" class="hidden">
+      <div class="card">
+        <h2>💰 创作者榜 <small>累计收到打赏</small></h2>
+        <ol id="creatorBoard" class="rank"></ol>
+      </div>
+      <div class="card">
+        <h2>🏆 打赏榜 <small>累计送出打赏</small></h2>
+        <ol id="tipperBoard" class="rank"></ol>
+      </div>
+    </section>
+  </main>
+
+  <!-- 打赏弹层 -->
+  <div id="tipModal" class="modal hidden">
+    <div class="modal-box card">
+      <h3>打赏给 <span id="tipTarget"></span></h3>
+      <p class="tip-quote" id="tipQuote"></p>
+      <div class="amounts" id="amounts">
+        <button data-amt="1">1 Pi</button>
+        <button data-amt="3">3 Pi</button>
+        <button data-amt="5">5 Pi</button>
+        <button data-amt="10">10 Pi</button>
+      </div>
+      <div class="modal-foot">
+        <button id="tipCancel" class="btn-ghost">取消</button>
+        <button id="tipConfirm" class="btn-primary" disabled>确认打赏</button>
+      </div>
+      <p id="tipStatus" class="tip-status"></p>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <footer>墨圈 MoCircle · 为中文创作者而作 · Powered by Pi Network</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

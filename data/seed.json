@@ -1,0 +1,50 @@
+{
+  "users": {
+    "seed-shanzhu": { "uid": "seed-shanzhu", "username": "山间竹", "createdAt": "2027-01-01T08:00:00Z", "earned": 0, "pending": 0 },
+    "seed-yehang": { "uid": "seed-yehang", "username": "夜航船", "createdAt": "2027-01-01T08:00:00Z", "earned": 0, "pending": 0 },
+    "seed-qingzha": { "uid": "seed-qingzha", "username": "青箬", "createdAt": "2027-01-01T08:00:00Z", "earned": 0, "pending": 0 }
+  },
+  "posts": [
+    {
+      "id": "seed-1",
+      "authorUid": "seed-shanzhu",
+      "authorName": "山间竹",
+      "content": "我让一个 AI 助手，在家里旧电脑上部署了另一个 AI 助手。旧笔记本风扇响了一夜，第二天早上它居然真的站起来了。技术圈最浪漫的事，莫过于让被遗忘的硬件重新拥有价值。你们手里有什么吃灰的旧设备？评论区聊聊，说不定下一个折腾的就是你。",
+      "createdAt": "2027-01-01T09:00:00Z",
+      "likes": [], "tipTotal": 0, "tipCount": 0
+    },
+    {
+      "id": "seed-2",
+      "authorUid": "seed-yehang",
+      "authorName": "夜航船",
+      "content": "深夜写代码的人懂一种浪漫：世界安静下来，只有键盘声和屏幕的光。Pi 上聚集了全球几千万挖过矿的人，大家白天上班，晚上挖矿，也许还在这里写点自己的东西。你通常几点还在上线？",
+      "createdAt": "2027-01-01T10:30:00Z",
+      "likes": [], "tipTotal": 0, "tipCount": 0
+    },
+    {
+      "id": "seed-3",
+      "authorUid": "seed-qingzha",
+      "authorName": "青箬",
+      "content": "为什么我想做一个中文内容社区：不是所有内容都值得被算法推荐，但值得的东西应该有人付费守护。一块钱买不到一杯奶茶，但能让一个认真写字的人今晚多一分动力。打赏不在金额，在心意。",
+      "createdAt": "2027-01-01T12:00:00Z",
+      "likes": [], "tipTotal": 0, "tipCount": 0
+    },
+    {
+      "id": "seed-4",
+      "authorUid": "seed-shanzhu",
+      "authorName": "山间竹",
+      "content": "给想参赛 Pi 黑客松的朋友三条实战建议：一、范围越小越好，评委见惯了就做一个功能但做透的项目；二、支付流程一定要在沙箱里完整跑通再上主网；三、演示视频比代码先被看到，把最亮的 30 秒放在开头。",
+      "createdAt": "2027-01-02T08:15:00Z",
+      "likes": [], "tipTotal": 0, "tipCount": 0
+    },
+    {
+      "id": "seed-5",
+      "authorUid": "seed-yehang",
+      "authorName": "夜航船",
+      "content": "记录一下今天：早晨煮了碗清汤面，下午修好了一个拖了两周的小 bug，晚上读完了半本《夜航船》。张岱说，天下学问，惟夜航船中最难对付的是那些不知道而装知道的人。写代码也一样：不懂装懂，终会还回去。",
+      "createdAt": "2027-01-02T21:40:00Z",
+      "likes": [], "tipTotal": 0, "tipCount": 0
+    }
+  ],
+  "tips": {}
+}

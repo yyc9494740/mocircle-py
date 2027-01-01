@@ -1,0 +1,237 @@
+/* 墨圈 MoCircle 前端逻辑 */
+'use strict';
+
+const $ = (s) => document.querySelector(s);
+const state = { token: null, user: null, sandbox: true, devMode: false, tipPost: null, amount: null };
+
+// ---------- 工具 ----------
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+  const r = await fetch(path, { ...opts, headers });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+  return data;
+}
+function toast(msg, ms = 2600) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), ms);
+}
+function fmtTime(iso) {
+  const d = new Date(iso), now = Date.now(), diff = (now - d) / 1000;
+  if (diff < 3600) return Math.max(1, Math.floor(diff / 60)) + ' 分钟前';
+  if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+  return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+}
+function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+// ---------- Pi SDK ----------
+function piReady() { return typeof window.Pi !== 'undefined'; }
+
+function onIncompletePaymentFound(payment) {
+  // 中断的支付：交给后端恢复（已上链→完成，未上链→取消）
+  if (!payment || !payment.identifier || !state.token) return;
+  api('/api/tips/recover', { method: 'POST', body: JSON.stringify({ paymentId: payment.identifier }) })
+    .then(r => console.warn('恢复支付:', r.recovered))
+    .catch(e => console.warn('恢复支付失败:', e.message));
+}
+
+async function initPi() {
+  const cfg = await api('/api/config');
+  state.sandbox = cfg.sandbox; state.devMode = cfg.devMode;
+  if (piReady()) {
+    window.Pi.init({ version: '2.0', sandbox: state.sandbox });
+  }
+}
+
+async function login() {
+  if (state.devMode && !piReady()) {
+    const username = prompt('【开发模式】输入模拟用户名：');
+    if (!username) return;
+    const r = await api('/api/auth/dev-login', { method: 'POST', body: JSON.stringify({ username }) });
+    return setSession(r.token, r.user);
+  }
+  if (!piReady()) return toast('请在 Pi Browser 中打开，或开启开发模式');
+  try {
+    const auth = await window.Pi.authenticate(['username', 'payments', 'in_app_notifications'], onIncompletePaymentFound);
+    const r = await api('/api/auth/verify', { method: 'POST', body: JSON.stringify({ accessToken: auth.accessToken }) });
+    setSession(r.token, r.user);
+  } catch (e) {
+    toast('登录失败：' + (e.message || e));
+  }
+}
+
+function setSession(token, user) {
+  state.token = token; state.user = user;
+  $('#whoami').textContent = '@' + user.username;
+  $('#loginBtn').classList.add('hidden');
+  $('#composer').classList.remove('hidden');
+  renderPosts();
+  toast('欢迎，' + user.username + '！');
+}
+
+// ---------- 信息流 ----------
+async function renderPosts() {
+  const { posts } = await api('/api/posts?limit=50');
+  const box = $('#posts');
+  $('#feedEmpty').classList.toggle('hidden', posts.length > 0);
+  box.innerHTML = posts.map(p => `
+    <article class="card post" data-id="${p.id}">
+      <div class="meta">
+        <span class="author">@${esc(p.authorName)}</span>
+        <span class="time">${fmtTime(p.createdAt)}</span>
+      </div>
+      <div class="content">${esc(p.content)}</div>
+      <div class="actions">
+        <button class="act like" data-id="${p.id}">❤ ${p.likes}</button>
+        <button class="act tip" data-id="${p.id}" ${p.authorUid === (state.user && state.user.uid) ? 'disabled title="不能打赏自己"' : ''}>💎 打赏</button>
+        <span class="tip-sum">${p.tipCount > 0 ? '已收到 ' + p.tipTotal + ' Pi · ' + p.tipCount + ' 次' : '还没有打赏'}</span>
+      </div>
+    </article>`).join('');
+
+  box.querySelectorAll('.like').forEach(b => b.onclick = () => likePost(b.dataset.id, b));
+  box.querySelectorAll('.tip').forEach(b => b.onclick = () => openTip(b.dataset.id, posts));
+}
+
+async function likePost(id, btn) {
+  if (!state.token) return toast('请先 Pi 登录');
+  try {
+    const r = await api('/api/posts/' + id + '/like', { method: 'POST' });
+    btn.textContent = '❤ ' + r.likes;
+    btn.classList.toggle('liked');
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- 发帖 ----------
+function initComposer() {
+  const ta = $('#postText');
+  ta.addEventListener('input', () => { $('#charCount').textContent = ta.value.length + ' / 2000'; });
+  $('#publishBtn').onclick = async () => {
+    const content = ta.value.trim();
+    if (!content) return toast('写点什么吧');
+    try {
+      await api('/api/posts', { method: 'POST', body: JSON.stringify({ content }) });
+      ta.value = ''; $('#charCount').textContent = '0 / 2000';
+      toast('发布成功'); renderPosts();
+    } catch (e) { toast(e.message); }
+  };
+}
+
+// ---------- 打赏 ----------
+function openTip(postId, posts) {
+  if (!state.token) return toast('请先 Pi 登录');
+  const p = posts.find(x => x.id === postId);
+  if (!p) return;
+  if (state.user && p.authorUid === state.user.uid) return toast('不能打赏自己的帖子');
+  state.tipPost = p; state.amount = null;
+  $('#tipTarget').textContent = '@' + p.authorName;
+  $('#tipQuote').textContent = p.content.slice(0, 80);
+  $('#tipConfirm').disabled = true;
+  $('#tipStatus').textContent = '';
+  document.querySelectorAll('.amounts button').forEach(b => b.classList.remove('sel'));
+  $('#tipModal').classList.remove('hidden');
+}
+
+function initTipModal() {
+  document.querySelectorAll('.amounts button').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.amounts button').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel');
+      state.amount = Number(b.dataset.amt);
+      $('#tipConfirm').disabled = false;
+    };
+  });
+  $('#tipCancel').onclick = () => $('#tipModal').classList.add('hidden');
+  $('#tipConfirm').onclick = doTip;
+}
+
+async function doTip() {
+  if (!state.amount || !state.tipPost) return;
+  const p = state.tipPost, amt = state.amount;
+  const btn = $('#tipConfirm'); btn.disabled = true;
+  $('#tipStatus').textContent = '正在发起支付…';
+
+  if (!piReady()) {
+    // 开发模式：直接模拟完成一笔打赏（仅 DEV_MODE 下服务端接受）
+    try {
+      $('#tipStatus').textContent = '【开发模式】模拟打赏…';
+      const fakeId = 'dev-' + Date.now().toString(36);
+      await api('/api/tips/dev-complete', { method: 'POST', body: JSON.stringify({ postId: p.id, amount: amt }) });
+      $('#tipModal').classList.add('hidden');
+      toast('模拟打赏成功 +' + amt + ' Pi');
+      renderPosts(); loadBoard();
+    } catch (e) { $('#tipStatus').textContent = '失败：' + e.message; }
+    btn.disabled = false;
+    return;
+  }
+
+  try {
+    window.Pi.createPayment(
+      {
+        amount: amt,
+        memo: '打赏 @' + p.authorName + ' 的帖子',
+        metadata: { type: 'tip', post_id: p.id, to: p.authorUid },
+      },
+      {
+        onReadyForServerApproval: async (paymentId) => {
+          $('#tipStatus').textContent = '服务端确认中…';
+          await api('/api/tips/approve', { method: 'POST', body: JSON.stringify({ paymentId }) });
+        },
+        onReadyForServerCompletion: async (paymentId, txid) => {
+          $('#tipStatus').textContent = '上链确认中…';
+          await api('/api/tips/complete', { method: 'POST', body: JSON.stringify({ paymentId, txid }) });
+          $('#tipModal').classList.add('hidden');
+          toast('打赏成功！感谢你的心意 💎');
+          renderPosts(); loadBoard();
+        },
+        onCancel: (paymentId) => {
+          $('#tipStatus').textContent = '已取消';
+          btn.disabled = false;
+        },
+        onError: (error, payment) => {
+          $('#tipStatus').textContent = '支付出错：' + (error && error.message || error);
+          btn.disabled = false;
+        },
+      }
+    );
+  } catch (e) {
+    $('#tipStatus').textContent = '失败：' + e.message;
+    btn.disabled = false;
+  }
+}
+
+// ---------- 排行榜 ----------
+async function loadBoard() {
+  try {
+    const r = await api('/api/leaderboard');
+    $('#creatorBoard').innerHTML = rankRows(r.creators, c => c.earned + ' Pi', '还没有创作者收到打赏');
+    $('#tipperBoard').innerHTML = rankRows(r.tippers, t => t.total + ' Pi', '还没有人送出打赏');
+  } catch (e) { /* 忽略 */ }
+}
+function rankRows(list, fmt, emptyText) {
+  if (!list || !list.length) return '<li class="empty-row">' + emptyText + '</li>';
+  return list.map((x, i) => `<li><span class="no">${i + 1}</span><span>@${esc(x.username || x.name || '')}</span><span class="amt">${fmt(x)}</span></li>`).join('');
+}
+
+// ---------- Tab ----------
+function initTabs() {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      $('#feed').classList.toggle('hidden', t.dataset.tab !== 'feed');
+      $('#board').classList.toggle('hidden', t.dataset.tab !== 'board');
+      $('#composer').classList.toggle('hidden', t.dataset.tab !== 'feed' || !state.user);
+      if (t.dataset.tab === 'board') loadBoard();
+    };
+  });
+}
+
+// ---------- 启动 ----------
+(async function main() {
+  try { await initPi(); } catch (e) { console.warn(e); }
+  $('#loginBtn').onclick = login;
+  initComposer(); initTipModal(); initTabs();
+  await renderPosts();
+  loadBoard();
+})();
