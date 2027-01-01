@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>墨圈 MoCircle — 中文内容打赏社区</title>
-  <script src="https://sdk.minepi.com/pi-sdk.js"></script>
+  <script src="https://sdk.minepi.com/pi-sdk.js" onerror="window.__sdkFailed=true"></script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -76,6 +76,8 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <div id="diag" class="diag hidden"></div>
+  <button id="diagBtn" class="diag-btn" title="环境自检">⚙</button>
   <footer>墨圈 MoCircle · 为中文创作者而作 · Powered by Pi Network</footer>
 
   <script src="app.js"></script>

@@ -28,6 +28,23 @@ function esc(s) { const d = document.createElement('div'); d.textContent = s; re
 // ---------- Pi SDK ----------
 function piReady() { return typeof window.Pi !== 'undefined'; }
 
+function showDiag(msg, persistent) {
+  const d = $('#diag');
+  d.innerHTML = msg;
+  d.classList.remove('hidden');
+  if (!persistent) { clearTimeout(d._h); d._h = setTimeout(() => d.classList.add('hidden'), 8000); }
+}
+
+function envDiagHTML() {
+  const rows = [
+    ['Pi SDK 脚本', piReady() ? '✅ 已加载' : (window.__sdkFailed ? '❌ 加载失败' : '⚠ 状态未知')],
+    ['HTTPS', location.protocol === 'https:' ? '✅' : '❌ 需要 https'],
+    ['运行环境', /pibrowser/i.test(navigator.userAgent) ? '✅ 疑似 Pi Browser' : '⚠ 普通浏览器（Pi 登录需在 Pi Browser 内打开）'],
+  ];
+  return '<b>环境自检</b><br>' + rows.map(r => r[0] + '：' + r[1]).join('<br>') +
+    '<br><br>若 SDK 加载失败：国内网络无法直连 sdk.minepi.com。请开启 VPN（全局/增强模式，确保覆盖 Pi Browser 流量）后刷新重试。';
+}
+
 function onIncompletePaymentFound(payment) {
   // 中断的支付：交给后端恢复（已上链→完成，未上链→取消）
   if (!payment || !payment.identifier || !state.token) return;
@@ -51,13 +68,14 @@ async function login() {
     const r = await api('/api/auth/dev-login', { method: 'POST', body: JSON.stringify({ username }) });
     return setSession(r.token, r.user);
   }
-  if (!piReady()) return toast('请在 Pi Browser 中打开，或开启开发模式');
+  if (!piReady()) { showDiag(envDiagHTML(), true); return; }
   try {
     const auth = await window.Pi.authenticate(['username', 'payments', 'in_app_notifications'], onIncompletePaymentFound);
     const r = await api('/api/auth/verify', { method: 'POST', body: JSON.stringify({ accessToken: auth.accessToken }) });
     setSession(r.token, r.user);
   } catch (e) {
-    toast('登录失败：' + (e.message || e));
+    showDiag('<b>登录失败</b><br>' + esc(String((e && (e.message || e.error)) || e)) +
+      '<br><br>' + envDiagHTML(), true);
   }
 }
 
@@ -231,7 +249,12 @@ function initTabs() {
 (async function main() {
   try { await initPi(); } catch (e) { console.warn(e); }
   $('#loginBtn').onclick = login;
+  $('#diagBtn').onclick = () => {
+    const d = $('#diag');
+    d.classList.contains('hidden') ? showDiag(envDiagHTML(), true) : d.classList.add('hidden');
+  };
   initComposer(); initTipModal(); initTabs();
   await renderPosts();
   loadBoard();
+  if (!piReady()) showDiag(envDiagHTML(), true); // SDK 没加载成功就自动弹出自检
 })();
