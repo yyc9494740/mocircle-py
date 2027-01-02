@@ -29,6 +29,25 @@ function esc(s) { const d = document.createElement('div'); d.textContent = s; re
 
 // ---------- Pi SDK ----------
 function piReady() { return typeof window.Pi !== 'undefined'; }
+let piInited = false;
+// 轮询等待 SDK 加载完成（非阻塞）：__sdkFailed 提前结束，超时放弃
+function waitPiReady(ms) {
+  return new Promise(res => {
+    if (piReady()) return res(true);
+    const t0 = Date.now();
+    const iv = setInterval(() => {
+      if (piReady()) { clearInterval(iv); res(true); }
+      else if (window.__sdkFailed || Date.now() - t0 > ms) { clearInterval(iv); res(false); }
+    }, 120);
+  });
+}
+// 兜底初始化：确保 Pi.init 恰好执行一次（SDK 晚加载/用户先点登录的竞态）
+function ensurePiInit() {
+  if (piReady() && !piInited) {
+    try { window.Pi.init({ version: '2.0', sandbox: state.sandbox }); piInited = true; } catch (e) { /* ignore */ }
+  }
+  return piInited;
+}
 
 function showDiag(msg, persistent) {
   const d = $('#diag');
@@ -78,13 +97,19 @@ function onIncompletePaymentFound(payment) {
 }
 
 async function initPi() {
-  const cfg = await api('/api/config');
-  state.sandbox = cfg.sandbox; state.devMode = cfg.devMode;
-  // URL 参数覆盖：?sandbox=0 强制生产模式（A/B 排查沙盒授权通道用）
-  const sp = new URLSearchParams(location.search).get('sandbox');
-  if (sp === '0' || sp === 'false') state.sandbox = false;
+  try {
+    const cfg = await api('/api/config');
+    state.sandbox = cfg.sandbox; state.devMode = cfg.devMode;
+    // URL 参数覆盖：?sandbox=0 强制生产模式（A/B 排查沙盒授权通道用）
+    const sp = new URLSearchParams(location.search).get('sandbox');
+    if (sp === '0' || sp === 'false') state.sandbox = false;
+  } catch (e) { /* 配置拉取失败也不挡帖子流，沿用默认 sandbox */ }
+  // 后台等 SDK（不挡帖子流）：最多给 SDK 8 秒加载
+  await waitPiReady(8000);
   if (piReady()) {
-    window.Pi.init({ version: '2.0', sandbox: state.sandbox });
+    ensurePiInit();
+  } else {
+    showDiag(envDiagHTML(), true); // SDK 连不上就自动弹自检（帖子流已可见，不影响浏览）
   }
 }
 
@@ -96,6 +121,7 @@ async function login() {
     return setSession(r.token, r.user);
   }
   if (!piReady()) { showDiag(envDiagHTML(), true); return; }
+  ensurePiInit(); // 兜底：SDK 已就绪但 Pi.init 还没跑（刚加载完），先初始化再授权
   showDiag('<b>登录中…</b><br>已向 Pi Browser 发起授权请求，等待响应。<br><br>若长时间停在这里：① 把 Pi Browser 更新到最新版本 ② 确认 VPN 为全局模式', true);
   try {
     const auth = await Promise.race([
@@ -280,14 +306,13 @@ function initTabs() {
 
 // ---------- 启动 ----------
 (async function main() {
-  try { await initPi(); } catch (e) { console.warn(e); }
   $('#loginBtn').onclick = login;
   $('#diagBtn').onclick = () => {
     const d = $('#diag');
     d.classList.contains('hidden') ? showDiag(envDiagHTML(), true) : d.classList.add('hidden');
   };
   initComposer(); initTipModal(); initTabs();
-  await renderPosts();
+  await renderPosts();   // 帖子流先渲染（不等 SDK，SDK 连不上也能浏览）
   loadBoard();
-  if (!piReady()) showDiag(envDiagHTML(), true); // SDK 没加载成功就自动弹出自检
+  initPi().catch(e => console.warn(e)); // Pi 初始化后台跑：等 SDK 到了再 init，连不上就弹自检
 })();
